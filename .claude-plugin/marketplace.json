@@ -1,0 +1,22 @@
+{
+  "name": "agent-brain",
+  "id": "agent-brain",
+  "owner": {
+    "name": "Kay"
+  },
+  "metadata": {
+    "description": "The agent-remote-brain marketplace — install the agent-brain plugin (hooks + MCP + skill) with one command.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "agent-brain",
+      "source": "./",
+      "description": "Agent-first project/ticket/task tracking with deterministic hook recording and RAG memory.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Kay"
+      }
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+# read_api — migrations then serve on 8000. BRAIN_ENV=dev adds --reload
+# (watches /app/src, which compose bind-mounts for live editing).
+FROM python:3.13-slim
+
+WORKDIR /app
+
+# rules.py resolves the coding-rules seed at <repo-root>/docs/braindumps/…
+# relative to src/brain_core/, so keep the same shape inside the image.
+COPY pyproject.toml alembic.ini ./
+COPY src ./src
+COPY docs/braindumps/general_coding_rules.md ./docs/braindumps/general_coding_rules.md
+
+# editable install: imports resolve from /app/src, so the dev bind mount is live
+RUN pip install --no-cache-dir -e ".[read,postgres]"
+
+EXPOSE 8000
+# Schema is owned by Alembic (server.py fails fast without it) — migrate, then serve.
+CMD ["sh", "-c", "alembic upgrade head && \
+  if [ \"$BRAIN_ENV\" = dev ]; then \
+    exec uvicorn read_api.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir src; \
+  else \
+    exec uvicorn read_api.main:app --host 0.0.0.0 --port 8000; \
+  fi"]

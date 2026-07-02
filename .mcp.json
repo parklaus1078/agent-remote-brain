@@ -1,0 +1,6 @@
+{
+  "agent-brain": {
+    "command": "sh",
+    "args": ["${CLAUDE_PLUGIN_ROOT}/bin/brain-launcher.sh", "mcp"]
+  }
+}

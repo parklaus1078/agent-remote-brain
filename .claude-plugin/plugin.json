@@ -1,0 +1,16 @@
+{
+  "name": "agent-brain",
+  "description": "Agent-first project/ticket/task tracking: commits auto-record as tasks (hooks), decisions are remembered and recalled (RAG), a read-only board mirrors it all. Bundles the MCP tool surface, lifecycle hooks, and the project-tracker skill.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Kay"
+  },
+  "keywords": [
+    "project-tracking",
+    "tickets",
+    "kanban",
+    "rag",
+    "memory",
+    "hooks"
+  ]
+}

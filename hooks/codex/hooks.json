@@ -1,0 +1,18 @@
+{
+  "_comment": "Template — copy to the target repo root as hooks.json (Codex discovers it next to active config layers). Event names mirror Claude's; the exact matcher/field schema is PROVISIONAL until the Phase-1 capability probe pins it against the installed Codex version (impl plan §6 A5). Codex requires trusting each command hook (hash-pinned) on first run.",
+  "hooks": {
+    "SessionStart": [
+      { "type": "command", "command": ".brain/hooks/session-context.sh" }
+    ],
+    "UserPromptSubmit": [
+      { "type": "command", "command": ".brain/hooks/snapshot.sh" },
+      { "type": "command", "command": ".brain/hooks/recall.sh" }
+    ],
+    "PostToolUse": [
+      { "type": "command", "command": ".brain/hooks/record-commit.sh", "matcher": "Bash" }
+    ],
+    "Stop": [
+      { "type": "command", "command": ".brain/hooks/check-sync-codex.sh" }
+    ]
+  }
+}

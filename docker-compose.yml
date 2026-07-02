@@ -1,0 +1,74 @@
+# agent-remote-brain — db(pgvector) + read_api + read-only viewer.
+#
+# Run mode comes from .env: BRAIN_ENV=dev → hot reload (api --reload, vite dev
+# server); BRAIN_ENV=stg|prd → static (plain uvicorn, vite build + preview).
+# The mode branch lives in each image's entrypoint — same image both ways, so
+# switching mode is `docker compose up -d` (no rebuild).
+#
+# Topology (impl plan §2): the MCP server / brain CLI / hooks run on the HOST
+# and share the SAME Postgres via the published db port:
+#   DATABASE_URL=postgresql+psycopg://brain:brain@localhost:${POSTGRES_PORT}/brain
+# NOTE: host port 5432 usually belongs to the old agent-system-v3 Postgres —
+# set POSTGRES_PORT=5433 in .env to avoid the clash.
+#
+# v3 lesson (deploy gotcha): dependency/Dockerfile changes need
+# `docker compose up -d --build` — a plain `up` reuses the stale image.
+# (Source changes in dev mode hot-reload via the volume mounts instead.)
+
+# Stable project name: composing from the source repo AND from a plugin cache
+# copy must address the SAME containers/volume (no duplicate stacks).
+name: agent-brain
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-brain}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-brain}
+      POSTGRES_DB: ${POSTGRES_DB:-brain}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - brain-db-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-brain} -d ${POSTGRES_DB:-brain}"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    volumes:
+      # live source for dev hot reload (editable install inside the image);
+      # in stg/prd it simply mirrors the code the image was built from.
+      - ./src:/app/src
+    environment:
+      # in-network port is ALWAYS 5432 (POSTGRES_PORT only changes the
+      # published host port).
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-brain}:${POSTGRES_PASSWORD:-brain}@db:5432/${POSTGRES_DB:-brain}
+      BRAIN_ENV: ${BRAIN_ENV:-dev}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+    volumes:
+      - ./web:/app
+      - /app/node_modules   # keep the image's deps despite the source mount
+    environment:
+      BRAIN_ENV: ${BRAIN_ENV:-dev}
+      BRAIN_API_PROXY: http://api:8000
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      - api
+
+volumes:
+  brain-db-data:

@@ -1,0 +1,35 @@
+{
+  "_comment": "Template — copy into the target repo's .claude/settings.json (merge if one exists). Launchers live at .brain/hooks/ in the target repo.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": ".brain/hooks/session-context.sh" }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": ".brain/hooks/snapshot.sh" },
+          { "type": "command", "command": ".brain/hooks/recall.sh" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": ".brain/hooks/record-commit.sh" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": ".brain/hooks/check-sync-claude.sh" }
+        ]
+      }
+    ]
+  }
+}
