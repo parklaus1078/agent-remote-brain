@@ -14,6 +14,9 @@ description: 대화로 하는 개발을 프로젝트/티켓/태스크로 자동 
 - 새 작업 대화가 시작되면: `recall(주제)`로 과거 결정을 먼저 확인한다.
 - 접근/방향이 정해지면 `remember(project, text)`로 결정을 기록한다
   (`refs`에 관련 티켓/태스크 id를 넣어 그래프에 연결).
+- 사용자가 외부 참조자료(공식 문서 export, PDF 등)를 지식에 넣자고 하면
+  `ingest_document(path)` — 디렉토리 통째도 됨. 공용 `library`에 쌓여 모든
+  프로젝트의 recall에 뜬다.
 - 코드 작업이면: **git 분기는 네(에이전트)가 한다 — 사용자에게 브랜치를 파달라고
   하지 말 것.** `create_ticket(project, title, intent, branch="feature/<슬러그>")`
   → `git switch -c feature/<슬러그>` 순서로 직접 실행한다. (티켓 없이 feature

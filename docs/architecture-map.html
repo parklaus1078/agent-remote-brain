@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>agent-remote-brain — 시스템 아키텍처</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
+<script>
+  const saved = localStorage.getItem('brain-theme');
+  const os = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = saved || os;
+</script>
+<style>
+  :root[data-theme='dark'] {
+    color-scheme:dark;
+    --bg:#0a0e14; --panel:#10151d; --line:#1e2632; --text:#dfe6ee; --muted:#8b98a7;
+    --f1:#f5c542; --f2:#67e8f9; --f3:#3dd68c; --zone:#0d1219;
+  }
+  :root[data-theme='light'] {
+    color-scheme:light;
+    --bg:#f6f7f9; --panel:#ffffff; --line:#dfe5ec; --text:#141a23; --muted:#5f6b79;
+    --f1:#b45309; --f2:#0e7490; --f3:#047857; --zone:#eef1f5;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font:13.5px/1.55 'Noto Sans KR',system-ui,sans-serif; }
+  .top { max-width:1080px; margin:0 auto; padding:26px 24px 0; }
+  h1 { font:600 20px 'Space Grotesk'; margin:0; }
+  .lede { color:var(--muted); font-size:12.5px; margin:4px 0 14px; }
+  .theme-toggle { position:fixed; top:16px; right:16px; width:32px; height:32px; border-radius:50%;
+    border:1px solid var(--line); background:var(--panel); color:var(--muted); cursor:pointer; z-index:9; }
+
+  .controls { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .controls button { font:500 12px 'IBM Plex Mono'; letter-spacing:.03em; padding:6px 13px;
+    border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--muted); cursor:pointer; }
+  .controls button i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:7px; }
+  .controls button[data-f="1"] i { background:var(--f1); } .controls button[data-f="2"] i { background:var(--f2); }
+  .controls button[data-f="3"] i { background:var(--f3); }
+  .controls button.on { color:var(--text); border-color:currentColor; }
+
+  .stage-wrap { overflow-x:auto; padding:10px 24px 26px; }
+  .stage { position:relative; width:1012px; margin:0 auto; }
+  svg.wires { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; z-index:1; }
+  .zone { z-index:0; }
+  .box { z-index:2; }
+  .wire { fill:none; stroke-width:2; opacity:.85; transition:opacity .18s; }
+  .wire.f1 { stroke:var(--f1); } .wire.f2 { stroke:var(--f2); } .wire.f3 { stroke:var(--f3); }
+  .whead { transition:opacity .18s; }
+  .whead.f1 { fill:var(--f1); } .whead.f2 { fill:var(--f2); } .whead.f3 { fill:var(--f3); }
+  .stage.filtered .wire, .stage.filtered .whead { opacity:.06; }
+  .stage.filtered .wire.lit, .stage.filtered .whead.lit { opacity:1; }
+  .stage.filtered .box { opacity:.3; }
+  .stage.filtered .box.lit { opacity:1; }
+
+  .zone { position:absolute; border:1px dashed var(--line); border-radius:14px; background:var(--zone); }
+  .zone > b { position:absolute; top:-9px; left:14px; background:var(--bg); padding:0 8px;
+    font:500 10.5px 'IBM Plex Mono'; letter-spacing:.12em; color:var(--muted); text-transform:uppercase; white-space:nowrap; }
+
+  .box { position:absolute; background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:9px 12px 10px; transition:opacity .18s; box-shadow:0 2px 10px rgba(0,0,0,.12); }
+  .box .dir { font:500 12px 'IBM Plex Mono'; color:var(--text); }
+  .box .desc { font-size:11px; color:var(--muted); line-height:1.45; margin-top:2px; }
+  .box .files { font:10.5px 'IBM Plex Mono'; color:var(--muted); opacity:.85; margin-top:4px; line-height:1.55; }
+  .layer { display:inline-block; font:500 9px 'IBM Plex Mono'; letter-spacing:.08em; border-radius:4px;
+    padding:0 5px; margin-left:5px; vertical-align:1px; border:1px solid var(--line); color:var(--muted); }
+  .actor { border-width:1.5px; }
+  .db { border-radius:12px; border-width:1.5px; }
+  .legend-note { max-width:1080px; margin:0 auto; padding:0 24px 44px; color:var(--muted); font-size:12px; line-height:1.7; }
+  .legend-note b { color:var(--text); }
+  .legend-note code { font-family:'IBM Plex Mono'; font-size:11px; }
+</style>
+</head>
+<body>
+<button class="theme-toggle" onclick="const h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark';localStorage.setItem('brain-theme',h.dataset.theme)">◐</button>
+
+<div class="top">
+  <h1>agent-remote-brain <span style="color:var(--muted);font-weight:400">— 디렉토리별 시스템 아키텍처</span></h1>
+  <p class="lede">박스 = 리포 디렉토리 · 배지 = 웹 레이어 대응 · 스위치로 3개 회로를 켜서 따라가 보세요</p>
+  <div class="controls">
+    <button data-f="1"><i></i>강제 회로 — 커밋이 태스크가 되는 길</button>
+    <button data-f="2"><i></i>지식 회로 — remember → recall 주입</button>
+    <button data-f="3"><i></i>관제 회로 — 보드가 실시간인 이유</button>
+    <button data-f="0">전체 보기</button>
+  </div>
+</div>
+
+<div class="stage-wrap"><div class="stage" id="stage" style="height:912px">
+  <svg class="wires" id="wires"></svg>
+
+  <!-- zones -->
+  <div class="zone" style="left:0;top:14px;width:1012px;height:142px"><b>당신의 작업 레포 (어디든)</b></div>
+  <div class="zone" style="left:0;top:178px;width:1012px;height:140px"><b>플러그인 표면 — 설치 한 번, 전역 적용</b></div>
+  <div class="zone" style="left:0;top:342px;width:1012px;height:330px"><b>호스트 프로세스 (python)</b></div>
+  <div class="zone" style="left:0;top:696px;width:590px;height:180px"><b>docker compose — name: agent-brain</b></div>
+  <div class="zone" style="left:614px;top:696px;width:398px;height:180px"><b>파생물 · 지원 (재생성 가능)</b></div>
+
+  <!-- row 1: actors -->
+  <div class="box actor" id="b-you" style="left:24px;top:44px;width:200px">
+    <span class="dir">당신 × Claude/Codex CLI</span>
+    <div class="desc">대화 · 코드 편집 · git commit</div></div>
+  <div class="box actor" id="b-repo" style="left:262px;top:44px;width:230px">
+    <span class="dir">대상 레포</span>
+    <div class="desc">브랜치 = 티켓 앵커</div>
+    <div class="files">.git/brain-turn.json (턴 스냅샷)</div></div>
+  <div class="box actor" id="b-board" style="left:800px;top:44px;width:188px">
+    <span class="dir">브라우저 :3000</span>
+    <div class="desc">읽기 전용 보드/지도<br/>쓰기 버튼 0</div></div>
+
+  <!-- row 2: plugin surface -->
+  <div class="box" id="b-hooks" style="left:24px;top:208px;width:176px">
+    <span class="dir">hooks/</span>
+    <div class="desc">전역 훅 등록</div>
+    <div class="files">hooks.json<br/>.brain/hooks/*.sh</div></div>
+  <div class="box" id="b-launcher" style="left:224px;top:208px;width:190px">
+    <span class="dir">bin/brain-launcher.sh</span>
+    <div class="desc">단일 진입점 — venv 자가 해석, fail-open</div></div>
+  <div class="box" id="b-mcpentry" style="left:438px;top:208px;width:240px">
+    <span class="dir">.claude-plugin/ + .mcp.json</span>
+    <div class="desc">마켓플레이스 매니페스트 · MCP 서버 번들</div></div>
+  <div class="box" id="b-cmd" style="left:702px;top:208px;width:286px">
+    <span class="dir">commands/ · skills/</span>
+    <div class="desc">/setup · /pipeline · /drive · project-tracker (의도 가이드 — 강제는 훅)</div></div>
+
+  <!-- row 3: host processes -->
+  <div class="box" id="b-cli" style="left:24px;top:372px;width:260px">
+    <span class="dir">src/brain_cli/ <span class="layer">컨트롤러</span></span>
+    <div class="desc">훅이 부르는 결정적 커맨드</div>
+    <div class="files">record-commit · check-sync(exit 2)<br/>snapshot · session-context · recall-hook</div></div>
+  <div class="box" id="b-mcp" style="left:350px;top:372px;width:250px">
+    <span class="dir">src/mcp_server/ <span class="layer">라우터·컨트롤러</span></span>
+    <div class="desc">FastMCP 도구 18종 — 얇은 어댑터</div>
+    <div class="files">tools.py · server.py(bootstrap)</div></div>
+  <div class="box" id="b-read" style="left:700px;top:372px;width:288px">
+    <span class="dir">src/read_api/ <span class="layer">라우터·컨트롤러</span></span>
+    <div class="desc">GET 전용 :8000<br/>ETag = max(updated_at)+count</div></div>
+  <div class="box" id="b-core" style="left:24px;top:520px;width:576px">
+    <span class="dir">src/brain_core/ <span class="layer">서비스</span> <span class="layer">리포지토리</span></span>
+    <div class="desc">fastapi/mcp 비의존 데이터 코어 — 세 소비자가 공유</div>
+    <div class="files">store(그래프·앵커) · knowledge(remember/recall/ingest·재인덱싱) · memory+embeddings(RAG 384d)<br/>diff_ingest(커밋→노드, 멱등) · git · rules · workspace · models(kind 8·edge 6) · migrations 0001–0004</div></div>
+  <div class="box" id="b-web" style="left:700px;top:520px;width:288px">
+    <span class="dir">web/</span>
+    <div class="desc">React Flow 지도 + 칸반 + 디테일</div>
+    <div class="files">1.5s 조건부 폴링 (304 = 유휴)</div></div>
+
+  <!-- row 4: docker / derived -->
+  <div class="box db" id="b-db" style="left:38px;top:730px;width:300px">
+    <span class="dir">db — Postgres+pgvector :5432</span>
+    <div class="desc"><b>단일 진실 원본</b></div>
+    <div class="files">nodes(그래프+원문) · edges<br/>langchain_pg_embedding(벡터 캐시)</div></div>
+  <div class="box" id="b-apic" style="left:376px;top:806px;width:190px">
+    <span class="dir">api · web 컨테이너</span>
+    <div class="desc">BRAIN_ENV: dev=핫리로드</div></div>
+  <div class="box" id="b-md" style="left:638px;top:730px;width:170px">
+    <span class="dir">$BRAIN_WIKI_ROOT</span>
+    <div class="desc">md 단방향 export<br/>(Obsidian 읽기 미러)</div></div>
+  <div class="box" id="b-docs" style="left:826px;top:730px;width:166px">
+    <span class="dir">docs/ · tests/</span>
+    <div class="desc">plans·specs·bugs(9)<br/>단위+PG+engine_equiv</div></div>
+</div></div>
+
+<p class="legend-note">
+<b style="color:var(--f1)">강제 회로</b> — 커밋 → PostToolUse 훅(hooks/) → launcher → <code>brain record-commit</code>(brain_cli) → diff_ingest(brain_core, 멱등) → Postgres. 턴 종료 시 Stop 훅의 check-sync가 미기록을 exit 2로 차단.<br/>
+<b style="color:var(--f2)">지식 회로</b> — 에이전트가 .mcp.json 번들 서버의 <code>remember/ingest_document</code> 호출 → knowledge가 그래프 커밋 후 즉시 재인덱싱(delete-then-reinsert) → pgvector (+BRAIN_WIKI_ROOT면 md export). 매 프롬프트마다 recall-hook이 코사인 top-k를 당신의 컨텍스트로 되돌려 주입.<br/>
+<b style="color:var(--f3)">관제 회로</b> — 어떤 프로세스가 쓰든 updated_at 전진 → read_api의 DB-파생 ETag 변경 → 뷰어 1.5s 폴링이 새 그래프 수신 → 브라우저 보드 갱신.<br/>
+배지 = 웹 레이어 매핑: 라우팅은 SDK(FastMCP/FastAPI)가 흡수, 컨트롤러(tools.py·brain_cli)는 얇게, 로직은 서비스(brain_core), SQLAlchemy Session이 리포지토리.
+</p>
+
+<script>
+// [flow, from, fromAnchor, to, toAnchor]  — anchor: side + 위치비율 ("t:.5"=상단중앙)
+const W = [
+  [1,'b-you','b:.5','b-hooks','t:.5'],
+  [1,'b-hooks','r:.5','b-launcher','l:.5'],
+  [1,'b-launcher','b:.3','b-cli','t:.5'],
+  [1,'b-cli','b:.5','b-core','t:.25'],
+  [1,'b-core','b:.25','b-db','t:.3'],
+  [2,'b-repo','b:.5','b-mcpentry','t:.5'],
+  [2,'b-mcpentry','b:.5','b-mcp','t:.5'],
+  [2,'b-mcp','b:.5','b-core','t:.75'],
+  [2,'b-core','b:.75','b-db','t:.7'],
+  [2,'b-db','r:.5','b-md','l:.5'],
+  [2,'b-cli','l:.5','b-you','b:.15'],
+  [3,'b-db','r:.85','b-read','b:.5'],
+  [3,'b-read','b:.2','b-web','t:.2'],
+  [3,'b-web','r:.5','b-board','r:.5'],
+];
+const stage = document.getElementById('stage');
+const svg = document.getElementById('wires');
+function anchor(el, spec){
+  const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const x = r.left-s.left, y = r.top-s.top, w = r.width, h = r.height;
+  const [side, fs] = spec.split(':'); const f = parseFloat(fs ?? '.5');
+  if (side==='t') return [x+w*f, y, 'v-'];
+  if (side==='b') return [x+w*f, y+h, 'v+'];
+  if (side==='l') return [x, y+h*f, 'h-'];
+  return [x+w, y+h*f, 'h+'];
+}
+function ctrl(x, y, dir, k){
+  if (dir==='v-') return [x, y-k]; if (dir==='v+') return [x, y+k];
+  if (dir==='h-') return [x-k, y]; return [x+k, y];
+}
+function draw(){
+  svg.innerHTML = '<defs>' + [1,2,3].map(f =>
+    `<marker id="ah${f}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto">
+       <path d="M0,0 L8,4 L0,8 z" class="whead f${f}"/></marker>`).join('') + '</defs>';
+  for (const [f, a, sa, b, sb] of W){
+    const [x1,y1,d1] = anchor(document.getElementById(a), sa);
+    const [x2,y2,d2] = anchor(document.getElementById(b), sb);
+    const k = Math.max(28, Math.hypot(x2-x1, y2-y1)*0.35);
+    // web→board 우측 마진 통로 특례
+    const bulge = (a==='b-web' && b==='b-board') ? 34 : 0;
+    const c1 = bulge ? [x1+bulge, y1] : ctrl(x1,y1,d1,k);
+    const c2 = bulge ? [x2+bulge, y2] : ctrl(x2,y2,d2,k);
+    const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d',`M${x1},${y1} C${c1},${c2},${x2},${y2}`);
+    p.setAttribute('class',`wire f${f}`); p.dataset.f = f;
+    p.setAttribute('marker-end',`url(#ah${f})`);
+    svg.appendChild(p);
+  }
+}
+const FLOW_BOXES = {
+  1: ['b-you','b-repo','b-hooks','b-launcher','b-cli','b-core','b-db'],
+  2: ['b-you','b-repo','b-mcpentry','b-mcp','b-core','b-db','b-md','b-cli','b-launcher'],
+  3: ['b-db','b-read','b-web','b-board','b-apic'],
+};
+document.querySelectorAll('.controls button').forEach(btn => btn.onclick = () => {
+  const f = btn.dataset.f;
+  document.querySelectorAll('.controls button').forEach(x => x.classList.toggle('on', x===btn && f!=='0'));
+  stage.classList.toggle('filtered', f!=='0');
+  document.querySelectorAll('.wire').forEach(w => w.classList.toggle('lit', w.dataset.f===f));
+  svg.querySelectorAll('.whead').forEach(h => h.classList.toggle('lit', h.classList.contains('f'+f)));
+  document.querySelectorAll('.box').forEach(b => b.classList.toggle('lit', (FLOW_BOXES[f]||[]).includes(b.id)));
+});
+draw();
+addEventListener('resize', draw);
+document.fonts?.ready.then(draw);
+</script>
+</body>
+</html>

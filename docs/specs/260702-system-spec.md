@@ -77,7 +77,7 @@ rules: braindumps/general_coding_rules.md
 
 | 스택 | 버전 | 근거(호환) | 역할 |
 |---|---|---|---|
-| mcp (공식 Python SDK) | **>=1.2,<2** — **lock: 1.28.1** (Phase 1 설치 실측, `pip check` clean) | pydantic 2 기반 | FastMCP 서버 — 17개 도구(`ensure_project`…`get_graph`) 노출, stdio transport |
+| mcp (공식 Python SDK) | **>=1.2,<2** — **lock: 1.28.1** (Phase 1 설치 실측, `pip check` clean) | pydantic 2 기반 | FastMCP 서버 — 18개 도구(`ensure_project`…`ingest_document`…`get_graph`) 노출, stdio transport |
 
 **주요 프로그래밍 컨셉**: 도구 기반 에이전트 인터페이스(MCP 프로토콜), 얇은 어댑터(도구는 `brain_core` 함수를 감쌀 뿐 새 로직 금지), 스키마 검증(파라미터/반환), 부작용 계약(쓰기 → 지식이면 즉시 재인덱싱), cwd 기반 컨텍스트 auto-감지(git remote → 프로젝트).
 

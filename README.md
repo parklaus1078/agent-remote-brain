@@ -92,7 +92,7 @@ agent-remote-brain/
 │  └─ .brain/hooks/*.sh · claude/settings.json · codex/hooks.json   # 수동/Codex 템플릿
 ├─ src/
 │  ├─ brain_core/           # 데이터 코어 (Session 인자 순수 함수 — fastapi/mcp 비의존)
-│  │  ├─ models.py          #   nodes/edges/settings (kind 7종·status 5종 CHECK)
+│  │  ├─ models.py          #   nodes/edges/settings (kind 8종·status 5종 CHECK)
 │  │  ├─ store.py           #   프로젝트/티켓/태스크 CRUD·ordering·앵커 판정
 │  │  ├─ diff_ingest.py     #   커밋 diff → code/test 노드 + touches/tested_by 엣지
 │  │  ├─ git.py             #   diff_of_commit/current_branch (unborn/detached 안전)
@@ -112,10 +112,10 @@ agent-remote-brain/
 └─ docs/                    # plans(기획) · specs(스펙) · bugs(버그 로그) · braindumps
 ```
 
-MCP 도구 17종: `ensure_project` `list_projects` `create_ticket` `list_tickets`
+MCP 도구 18종: `ensure_project` `list_projects` `create_ticket` `list_tickets`
 `set_ticket_status` `get_ticket` `reprioritize` `set_active_ticket` `add_task`
 `set_task_status` `block_task` `unblock_task` `link_code` `link_test`
-`remember` `recall` `get_graph`
+`remember` `recall` `ingest_document` `get_graph`
 
 ## 5. Codex CLI에 적용
 
@@ -161,6 +161,12 @@ $ cd ~/my-project && claude          # 그냥 연다. 브랜치? 안 파도 됨.
 **U2 — 기획/결정 대화**: 코드 없이 방향만 논의해도 `remember`로 Postgres에
 저장+즉시 인덱싱(+`BRAIN_WIKI_ROOT` 설정 시 Obsidian md 동시 export). 다음에
 비슷한 주제를 꺼내면 recall 훅이 알아서 주입한다.
+
+**U2b — 외부 문서 라이브러리**: "Claude Code 공식 문서 export 리포를 지식에
+넣어줘" → `ingest_document(path)` — 파일 하나든 디렉토리 통째든(md/txt/rst/
+html/pdf) `document` 노드로 인제스트되어 공용 `library` 프로젝트에 쌓인다.
+**document 히트는 프로젝트 필터를 통과**하므로 어느 프로젝트에서 작업하든
+recall/자동 주입에 참조자료가 뜬다. 파일이 바뀌면 재인제스트 = 갱신(중복 없음).
 
 **U3 — 다음날 재개**: 새 터미널에서 `claude`만 열면 SessionStart가 활성
 티켓/열린 태스크/최근 결정을 주입 — 재오리엔테이션 비용 0.

@@ -26,7 +26,7 @@ postgres = ["psycopg[binary]>=3.2", "pgvector>=0.3"]
 # real-mode RAG (lazy-imported; not needed for tests). sentence-transformers (which pulls
 # torch) is REQUIRED by langchain-huggingface's HuggingFaceEmbeddings but not a hard dep of
 # it, so name it explicitly (v3 lesson: `.[rag]` installed but huggingface mode 500'd).
-rag = ["langchain-postgres>=0.0.12", "langchain-huggingface>=0.1", "sentence-transformers>=3.0"]
+rag = ["langchain-postgres>=0.0.12", "langchain-huggingface>=0.1", "sentence-transformers>=3.0", "pypdf>=4"]
 
 [build-system]
 requires = ["setuptools>=68"]

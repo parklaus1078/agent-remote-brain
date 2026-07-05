@@ -45,3 +45,20 @@ export async function getTask(pid: string, taskId: string): Promise<TaskDetail> 
   if (!res.ok) throw new Error(`task: ${res.status}`);
   return res.json();
 }
+
+export interface TicketInfo {
+  id: string;
+  title: string | null;
+  status: string | null;
+  branch: string | null;
+  intent: string | null;
+  tasks: { id: string; title: string | null; status: string | null }[];
+  decisions: { id: string; title: string | null }[];
+  files: string[];
+}
+
+export async function getTicket(pid: string, ticketId: string): Promise<TicketInfo> {
+  const res = await fetch(`${BASE}/project/${pid}/ticket/${encodeURIComponent(ticketId)}`);
+  if (!res.ok) throw new Error(`ticket: ${res.status}`);
+  return res.json();
+}

@@ -134,13 +134,16 @@ def recall(
     db: Session, memory, query: str, project_id: str | None = None, k: int = 5
 ) -> list[dict]:
     """Semantic search over remembered knowledge. Hits whose node no longer
-    exists (deleted project etc.) are dropped; optional project scoping."""
+    exists (deleted project etc.) are dropped; optional project scoping.
+    `document` hits (reference material — official docs, ingested PDFs) pass
+    the project filter: references are useful everywhere."""
     # over-fetch when scoping so the post-filter can still fill k
     hits = memory.retrieve(query, k=k * 3 if project_id else k)
     out: list[dict] = []
     for h in hits:
         meta = h.get("metadata", {})
-        if project_id and meta.get("project_id") != project_id:
+        scoped_out = project_id and meta.get("project_id") != project_id
+        if scoped_out and meta.get("kind") != "document":
             continue
         node_id = meta.get("node_id")
         if node_id and db.get(Node, node_id) is None:
@@ -149,3 +152,95 @@ def recall(
         if len(out) >= k:
             break
     return out
+
+
+# ── external reference documents ─────────────────────────────────────────────
+
+_DOC_SUFFIXES = (".md", ".markdown", ".txt", ".rst", ".html", ".pdf")
+LIBRARY_PROJECT = "library"  # default home for cross-project reference material
+
+
+def _extract_text(path) -> str:
+    """Plain text of a reference file. PDF via pypdf ([rag] extra); everything
+    else is read as UTF-8 text (errors replaced — reference material, not code)."""
+    from pathlib import Path
+
+    p = Path(path)
+    if p.suffix.lower() == ".pdf":
+        from pypdf import PdfReader  # lazy: [rag] extra
+
+        return "\n".join(page.extract_text() or "" for page in PdfReader(str(p)).pages)
+    return p.read_text(encoding="utf-8", errors="replace")
+
+
+def ingest_document(
+    db: Session, memory, path: str, project_id: str = LIBRARY_PROJECT,
+    title: str | None = None,
+) -> dict:
+    """Ingest ONE file as a `document` node + immediate indexing. Stable id
+    `doc:{resolved path}` (mirrors cr:{path}), so re-ingesting a changed file
+    reindexes it (delete-then-reinsert) instead of duplicating."""
+    from pathlib import Path
+
+    p = Path(path).expanduser().resolve()
+    if not p.is_file():
+        return {"ok": False, "error": f"not a file: {p}"}
+    if p.suffix.lower() not in _DOC_SUFFIXES:
+        return {"ok": False, "error": f"unsupported type: {p.suffix} (use {_DOC_SUFFIXES})"}
+    try:
+        text = _extract_text(p)
+    except Exception as e:  # noqa: BLE001 — a bad file shouldn't crash a bulk ingest
+        return {"ok": False, "error": f"extract failed: {e}"}
+    if not text.strip():
+        return {"ok": False, "error": "empty document"}
+
+    # the target project must exist so the viewer can list it
+    from .store import create_project
+
+    create_project(db, project_id, project_id)  # idempotent no-op if present
+
+    node_id = f"doc:{p}"
+    node = db.get(Node, node_id)
+    if node is None:
+        node = Node(
+            id=node_id, project_id=project_id, kind="document",
+            title=title or p.name, content=text, data={"source": str(p)},
+        )
+        db.add(node)
+    else:
+        node.content = text  # refresh a re-ingested file
+        if title:
+            node.title = title
+    db.commit()
+    chunks = reindex_node(db, memory, node)
+    return {"ok": True, "id": node_id, "indexedChunks": chunks}
+
+
+def ingest_path(
+    db: Session, memory, path: str, project_id: str = LIBRARY_PROJECT,
+) -> dict:
+    """Ingest a file OR walk a directory (e.g. an exported official-docs repo).
+    Skips unsupported/empty/broken files instead of failing the batch."""
+    from pathlib import Path
+
+    p = Path(path).expanduser().resolve()
+    if p.is_file():
+        one = ingest_document(db, memory, str(p), project_id=project_id)
+        return {"ok": one["ok"], "ingested": 1 if one["ok"] else 0,
+                "skipped": 0 if one["ok"] else 1, "errors": [] if one["ok"] else [one["error"]]}
+    if not p.is_dir():
+        return {"ok": False, "ingested": 0, "skipped": 0, "errors": [f"no such path: {p}"]}
+    ingested, skipped, errors = 0, 0, []
+    for f in sorted(p.rglob("*")):
+        if not f.is_file() or f.suffix.lower() not in _DOC_SUFFIXES:
+            continue
+        if any(part.startswith(".") for part in f.relative_to(p).parts):
+            continue  # .git 등 숨김 트리 제외
+        out = ingest_document(db, memory, str(f), project_id=project_id)
+        if out["ok"]:
+            ingested += 1
+        else:
+            skipped += 1
+            errors.append(f"{f.name}: {out['error']}")
+    return {"ok": ingested > 0, "ingested": ingested, "skipped": skipped,
+            "errors": errors[:10]}

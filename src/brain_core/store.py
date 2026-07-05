@@ -328,6 +328,7 @@ def get_ticket(db: Session, project_id: str, ticket_id: str) -> dict | None:
     return {
         "id": ticket.id, "title": ticket.title, "status": ticket.status,
         "branch": (ticket.data or {}).get("branch"),
+        "intent": (ticket.data or {}).get("intent"),
         "tasks": task_rows, "decisions": decisions, "files": sorted(set(files)),
     }
 

@@ -25,7 +25,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
 
-NODE_KINDS = ("project", "ticket", "task", "decision", "note", "code", "test")
+NODE_KINDS = ("project", "ticket", "task", "decision", "note", "document", "code", "test")
 TASK_STATUSES = ("backlog", "in_progress", "review", "done", "blocked")
 EDGE_KINDS = ("has", "subdivides", "touches", "tested_by", "decided", "blocks")
 

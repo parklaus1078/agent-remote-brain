@@ -8,6 +8,8 @@
 
 - 새 작업 대화 시작 시 `recall(주제)`로 과거 결정을 먼저 확인한다.
 - 방향이 정해지면 `remember(project, text, refs=[…])`로 결정을 기록한다.
+- 외부 참조자료(공식 문서 export/PDF)는 `ingest_document(path)` — 디렉토리
+  통째 가능, 공용 `library`로 들어가 모든 프로젝트 recall에 뜬다.
 - 코드 작업은 브랜치=티켓이며 **git 분기는 에이전트가 직접 한다**(사용자에게
   요구 금지): `create_ticket(project, title, intent, branch="feature/<슬러그>")`
   → `git switch -c feature/<슬러그>`. 티켓 없이 feature 브랜치에서 커밋하면

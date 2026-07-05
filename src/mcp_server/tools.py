@@ -115,6 +115,16 @@ def remember(
 
 
 @mcp.tool()
+def ingest_document(path: str, project: str = "library", title: str | None = None) -> dict:
+    """Ingest external reference material for recall — a file (.md/.txt/.rst/
+    .html/.pdf) or a whole directory (e.g. an exported official-docs repo).
+    Defaults to the shared `library` project; document hits surface in EVERY
+    project's recall. Re-ingesting a changed file refreshes it (no duplicates)."""
+    with _session() as db:
+        return knowledge.ingest_path(db, MEMORY, path, project_id=project)
+
+
+@mcp.tool()
 def recall(query: str, project: str | None = None, k: int = 5) -> list[dict]:
     """Semantic search over remembered knowledge (optionally project-scoped).
     Check this BEFORE re-deciding something — past decisions live here."""

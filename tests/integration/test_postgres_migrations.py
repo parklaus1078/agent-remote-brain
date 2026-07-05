@@ -139,6 +139,17 @@ def test_check_constraints_enforced_on_postgres(pg_engine):
             )
 
 
+def test_document_kind_accepted_after_0004(pg_engine):
+    command.upgrade(_alembic_cfg(), "head")
+    with pg_engine.begin() as c:
+        c.execute(
+            sa.text(
+                "INSERT INTO nodes (id, project_id, kind, title, content) "
+                "VALUES ('doc:/x/guide.md', 'library', 'document', 'guide', 'ref text')"
+            )
+        )
+
+
 def test_long_ids_accepted_on_postgres(pg_engine):
     """NFR4 where it matters: Postgres enforces VARCHAR caps; SQLite doesn't."""
     command.upgrade(_alembic_cfg(), "head")

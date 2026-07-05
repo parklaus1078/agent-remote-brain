@@ -1,6 +1,7 @@
 /** Domain model + pure selectors over the read_api graph (new vocabulary). */
 
-export type NodeKind = 'project' | 'ticket' | 'task' | 'decision' | 'note' | 'code' | 'test';
+export type NodeKind =
+  | 'project' | 'ticket' | 'task' | 'decision' | 'note' | 'document' | 'code' | 'test';
 export type Status = 'backlog' | 'in_progress' | 'review' | 'done' | 'blocked';
 
 export interface GNode {

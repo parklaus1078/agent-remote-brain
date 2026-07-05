@@ -10,8 +10,10 @@ from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
+from fastapi import HTTPException
+
 from brain_core.db import get_session
-from brain_core.store import get_graph, list_projects, task_detail
+from brain_core.store import get_graph, get_ticket, list_projects, task_detail
 
 from .revision import project_etag
 
@@ -52,3 +54,12 @@ def graph(
 def task(project_id: str, task_id: str, db: Session = Depends(get_session)) -> dict:
     """One task's review detail (diff, decision, links)."""
     return task_detail(db, project_id, task_id)
+
+
+@app.get("/project/{project_id}/ticket/{ticket_id}")
+def ticket(project_id: str, ticket_id: str, db: Session = Depends(get_session)) -> dict:
+    """One ticket with its ordered tasks, decisions, and touched files."""
+    out = get_ticket(db, project_id, ticket_id)
+    if out is None:
+        raise HTTPException(status_code=404, detail=f"unknown ticket: {ticket_id}")
+    return out
